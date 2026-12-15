@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import guard
 from mirror import Mirror
+from signals import Signals
 sys.path.pop(0)
 
 
@@ -25,9 +26,10 @@ def application(environ, start_response):
     return [b"demo"]
 
 
-def request(gate):
+def request(gate, path="/"):
     codes = []
-    body = gate({"REMOTE_ADDR": "192.0.2.1"}, lambda line, _: codes.append(int(line[:3])))
+    body = gate({"REMOTE_ADDR": "192.0.2.1", "PATH_INFO": path},
+                lambda line, _: codes.append(int(line[:3])))
     list(body)
     return codes[0]
 
@@ -74,13 +76,22 @@ def main():
     with TemporaryDirectory() as directory:
         root = Path(directory).resolve()
         codes = asyncio.run(shared(root))
+        gate = guard.Guard(application, limit=1, window=60, decoy_paths=["/lab-token"])
+        decoy = [request(gate, "/lab-token"), request(gate), request(gate)]
+        verify(decoy == [404, 200, 429], "decoy precedence and quota isolation")
+        feed = Signals()
+        hit = gate.pop_decoy_event()
+        verify(feed.accept(hit)["decision"] == "REVIEW" and hit["blocked"], "decoy event")
         source = root / "sample.txt"
         source.write_bytes(b"approved demo")
         copy = Mirror(source, root / "copy", hashlib.sha256(b"approved demo").hexdigest())
         copy.target.write_bytes(b"changed demo")
         verify(copy.check() and copy.target.read_bytes() == b"approved demo", "repair")
         verify(source.read_bytes() == b"approved demo", "source preservation")
+        alert = feed.accept({"event": "mirror_restored", "at": hit["at"]})
+        verify(alert["decision"] == "ESCALATE", "cross-signal triage")
     report = dict(synthetic=True, recovery=responses, shared=codes,
+                  decoy=decoy, correlated=alert["decision"],
                   would_block=shadow.snapshot()["would_block"], repairs=copy.repairs)
     if args.json:
         print(json.dumps(report, sort_keys=True))
@@ -88,6 +99,8 @@ def main():
         print("PASS recovery:", " -> ".join(map(str, responses)))
         print("PASS WSGI + ASGI:", " -> ".join(map(str, codes)))
         print("PASS observe-only: forwarded=2 would_block=1")
+        print("PASS decoy:", " -> ".join(map(str, decoy)))
+        print("PASS synthetic HTTP + recovery:", alert["decision"])
         print("PASS temporary copy restored. No live controls installed.")
 
 

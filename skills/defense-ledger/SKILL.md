@@ -1,6 +1,6 @@
 ---
 name: defense-ledger
-description: Review sanitized security evidence for a release, access review, incident handoff or recovery drill. Separate control gaps from missing proof and produce an owned verification plan. Run simulated attack-defense tabletop exercises. Use for 모의해킹 방어 훈련, 방어 점검, 보안 증적 검토, 사고 대응 인계, 복구 훈련. Help integrate WSGI and ASGI rate limits, shared SQLite quotas, observe-only rollout, concurrency caps, health-based reopening and pinned file copy repair on macOS, Windows and Linux (실시간 차단, 자동 복구).
+description: Review sanitized security evidence, run defensive tabletop drills and triage incident or recovery decisions. Help integrate WSGI and ASGI request limits, HTTP decoys, file canaries, Windows and macOS audit signals, and signed copy recovery. Use for 모의해킹 방어 훈련, 보안 증적 검토, 사고 대응, 미끼 경로, 실시간 차단, 자동 복구 on macOS, Windows and Linux.
 ---
 
 # Defense Ledger
@@ -12,6 +12,7 @@ Answer the decision the requester actually faces. Use their language. Start with
 - For an explicitly simulated attack or defensive tabletop, use [drill mode](references/drill.md). Show one synthetic round at a time. Do not mix simulated and real evidence.
 - A credible real-world signal of ongoing harm, unauthorized activity or loss of control takes precedence. Use [incident and recovery](references/incident.md) immediately. Do not wait for a complete packet, a score or a tool. An unverified signal can justify escalation without proving compromise.
 - For live protection integration, recovery configuration or safe local verification use [optional controls](references/protection.md). Keep reviews read-only. Distinguish a demonstrated self-check from actually installed protection. Establish peer identity, worker and host count, and whether the operator wants observation or enforcement. State which limits are local. Never treat shadow metrics as blocked traffic.
+- For decoys, endpoint access signals, cross-signal triage or signed recovery use [signals and approvals](references/signals.md). Establish which signals are actually collected. Keep one deployment per stream. A timestamp hint, a file open and a blocked HTTP request support different claims. Do not infer intent from tool names or claim that monitoring prevents authorized local reads. Treat a correlated alert as a reason to investigate.
 - For a release or posture review, use the relevant rows of [control tests](references/controls.md). For one question, answer it directly. For a broad review cover all twelve rows and show omissions.
 - For a recovery drill or post-incident decision, use [incident and recovery](references/incident.md) and the relevant control tests.
 - For reproducible aggregation of a single full-scope review, use [input contract](references/contract.md) and the bundled local helper. A partial or multi-policy review can stay narrative. No helper is needed to read evidence.

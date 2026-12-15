@@ -1,9 +1,11 @@
 """Opt-in WSGI and ASGI HTTP rate gate with local readiness checks. Standard library only."""
 import asyncio
 import hmac
+import re
 import sqlite3
 from collections import Counter
 from contextlib import closing
+from http import HTTPStatus
 from ipaddress import ip_address
 from math import ceil, isfinite
 from pathlib import Path
@@ -11,10 +13,21 @@ from threading import BoundedSemaphore, Lock
 from time import monotonic, time
 
 
+def _decoys(paths):
+    if not isinstance(paths, (list, tuple, set, frozenset)) or len(paths) > 64:
+        raise ValueError("Use a collection of at most 64 exact decoy paths")
+    for path in paths:
+        if (not isinstance(path, str) or len(path) > 256
+                or not re.fullmatch(r"(?:/[A-Za-z0-9._~-]+)+/?", path)
+                or any(part in (".", "..") for part in path.split("/"))):
+            raise ValueError("Use a non-root ASCII decoy path without escapes or dot segments")
+    return frozenset(paths)
+
+
 class _SharedWindow:
     """One private SQLite file per service/policy on a single host."""
 
-    def __init__(self, database, key, limit, window, capacity, observe_only):
+    def __init__(self, database, key, limit, window, capacity, observe_only, decoys):
         if not isinstance(key, bytes) or len(key) < 32:
             raise ValueError("Provide at least 32 random key bytes")
         path = Path(database)
@@ -23,6 +36,8 @@ class _SharedWindow:
         self._uri = path.as_uri() + "?mode=rw"
         self._key = key
         config = f"v1:{limit}:{window}:{capacity}:{observe_only}".encode()
+        if decoys:
+            config += b"\n" + "\n".join(sorted(decoys)).encode("ascii")
         self._policy = hmac.digest(key, config, "sha256")
         self.limit, self.window, self.capacity = limit, window, capacity
         with closing(sqlite3.connect(path, timeout=2)) as db, db:
@@ -101,7 +116,7 @@ class Guard:
     """Use on one application per process. ready() must be a fast local boolean read."""
 
     def __init__(self, app, *, limit, window, capacity=4096, ready=None, cooldown=5,
-                 database=None, key=None, observe_only=False, max_inflight=None):
+                 database=None, key=None, observe_only=False, max_inflight=None, decoy_paths=()):
         for value in (limit, window, capacity, cooldown):
             if type(value) is not int or not 1 <= value <= 1_000_000:
                 raise ValueError("Expected positive integer policy values up to 1000000")
@@ -113,10 +128,14 @@ class Guard:
             raise ValueError("max_inflight must be a positive integer")
         self.max_inflight = max_inflight
         self._inflight = 0
+        self._decoys = _decoys(decoy_paths)
+        self._decoy_hits = 0
+        self._last_hit = 0
         self._shared = None
         if database is not None:
-            self._shared = _SharedWindow(database, key, limit, window, capacity, observe_only)
-        self.observe_only = observe_only
+            self._shared = _SharedWindow(database, key, limit, window, capacity,
+                                         observe_only, self._decoys)
+        self._observe_only = observe_only
         self.app = app
         self.limit = limit
         self.window = window
@@ -130,18 +149,32 @@ class Guard:
         self._next_check = 0
         self._successes_needed = 0
 
+    @property
+    def observe_only(self):
+        """Keep batches and the shared database bound to one configured mode."""
+        return self._observe_only
+
     def snapshot(self):
         """Process totals without request data or peer identifiers."""
         with self._lock:
             return dict(self._counts, paused=bool(self._successes_needed),
                         observe_only=self.observe_only, inflight=self._inflight)
 
+    def pop_decoy_event(self):
+        """Drain one per-worker batch without doing I/O inside the request handler."""
+        with self._lock:
+            if not self._decoy_hits:
+                return None
+            hits, self._decoy_hits = self._decoy_hits, 0
+            return {"event": "http_decoy", "count": hits, "at": self._last_hit,
+                    "blocked": not self.observe_only}
+
     def metrics(self):
         """Prometheus text, per process. No endpoint or unbounded labels."""
         data = self.snapshot()
         lines = ["# TYPE defense_ledger_decisions_total counter"]
         for outcome in ("allowed", "limited", "busy", "unready", "capacity", "invalid_peer",
-                        "store_error", "overloaded"):
+                        "store_error", "overloaded", "decoy"):
             lines.append(f'defense_ledger_decisions_total{{outcome="{outcome}"}} {data.get(outcome, 0)}')
         for key in ("paused", "observe_only", "inflight"):
             lines.extend([f"# TYPE defense_ledger_{key} gauge", f"defense_ledger_{key} {int(data[key])}"])
@@ -194,8 +227,11 @@ class Guard:
             if rejection is not None:
                 reason, wait = rejection
                 self._counts[reason] += 1
+                if reason == "decoy":
+                    self._decoy_hits += 1
+                    self._last_hit = int(time())
                 if not self.observe_only:
-                    return (429 if reason == "limited" else 503), wait
+                    return {"decoy": 404, "limited": 429}.get(reason, 503), wait
                 self._counts["would_block"] += 1
             else:
                 self._counts["allowed"] += 1
@@ -225,7 +261,10 @@ class Guard:
             return self._local_take(peer, monotonic())
 
     def __call__(self, environ, start_response):
-        decision = self._enter(self._check(environ.get("REMOTE_ADDR")))
+        if self._decoys and environ.get("PATH_INFO") in self._decoys:
+            decision = self._enter(("decoy", None))
+        else:
+            decision = self._enter(self._check(environ.get("REMOTE_ADDR")))
         if decision is None:
             if not self.max_inflight:
                 return self.app(environ, start_response)
@@ -235,9 +274,10 @@ class Guard:
                 self._leave()
                 raise
         code, delay = decision
-        status = "429 Too Many Requests" if code == 429 else "503 Service Unavailable"
-        start_response(status, [("Retry-After", str(delay)), ("Cache-Control", "no-store"),
-                                ("Content-Length", "0")])
+        headers = [("Cache-Control", "no-store"), ("Content-Length", "0")]
+        if delay is not None:
+            headers.append(("Retry-After", str(delay)))
+        start_response(f"{code} {HTTPStatus(code).phrase}", headers)
         return [b""]
 
 
@@ -267,7 +307,9 @@ class ASGIGuard(Guard):
             return await self.app(scope, receive, send)
         client = scope.get("client")
         address = client[0] if isinstance(client, (tuple, list)) and client else None
-        if self._shared:
+        if self._decoys and scope.get("path") in self._decoys:
+            decision = "decoy", None
+        elif self._shared:
             decision = await self._offload(address)
         else:
             decision = self._check(address)
@@ -279,7 +321,8 @@ class ASGIGuard(Guard):
                 if self.max_inflight:
                     self._leave()
         code, delay = decision
-        await send({"type": "http.response.start", "status": code,
-                    "headers": [(b"retry-after", str(delay).encode("ascii")),
-                                (b"cache-control", b"no-store"), (b"content-length", b"0")]})
+        headers = [(b"cache-control", b"no-store"), (b"content-length", b"0")]
+        if delay is not None:
+            headers.append((b"retry-after", str(delay).encode("ascii")))
+        await send({"type": "http.response.start", "status": code, "headers": headers})
         await send({"type": "http.response.body", "body": b""})

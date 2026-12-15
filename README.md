@@ -6,13 +6,13 @@
 [![release](https://img.shields.io/github/v/release/wing0828/defense-ledger)](https://github.com/wing0828/defense-ledger/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-167d62)](LICENSE)
 
-**HTTP admission control for Python.** WSGI/ASGI middleware, an offline incident drill runner and an Agent Skill for evidence-based release reviews. Python 3.10+ · standard library at runtime · macOS, Linux and Windows.
+**Guard WSGI and ASGI requests, detect decoy hits and restore a verified static copy.** Includes an offline incident drill runner and an Agent Skill for evidence reviews. Python 3.10+ · macOS, Linux and Windows. The core uses the standard library. Optional Ed25519 verification uses `cryptography`.
 
 [한국어 개발자 가이드](README.ko.md) · [Download ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [Operations](skills/defense-ledger/references/protection.md) · [Security](SECURITY.md)
 
 ## Choose your AI host
 
-Download **defense-ledger-v1.3.1.zip** from [Releases](https://github.com/wing0828/defense-ledger/releases/latest), verify the checksum and review its contents. Use the skill ZIP, not GitHub's source archive. Already cloned the repo? Use [skills/defense-ledger](skills/defense-ledger/).
+Download [defense-ledger-v1.4.0.zip](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip), verify the [checksums](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0) and review its contents. Already cloned the repo? Use [skills/defense-ledger](skills/defense-ledger/).
 
 For an IDE or CLI, put the **whole extracted folder** under one project-relative parent below. Claude Code should see `.claude/skills/defense-ledger/SKILL.md`. Keep supporting files together, preserve local edits and open a new session.
 
@@ -56,10 +56,36 @@ python3 -I skills/defense-ledger/scripts/selfcheck.py
 PASS recovery: 200 -> 429 -> 503 -> 503 -> 200
 PASS WSGI + ASGI: 200 -> 200 -> 429
 PASS observe-only: forwarded=2 would_block=1
+PASS decoy: 404 -> 200 -> 429
+PASS synthetic HTTP + recovery: ESCALATE
 PASS temporary copy restored. No live controls installed.
 ```
 
 Use `python` on Windows. Add `--json` for CI. The check uses synthetic requests, controlled time and disposable files. It opens no listener. **Protection begins only when the application is wrapped or the copy monitor is running.**
+
+## Reserve a path before routing
+
+In the self-check, the first request targets a reserved path. The next two use the same peer and a one-request budget. One reaches the app. The last receives 429. The **synthetic** ESCALATE demonstrates how two different signals trigger investigation.
+
+```python
+from defense_guard import Guard  # Copy scripts/guard.py as defense_guard.py
+
+protected = Guard(app, limit=30, window=10,
+                  decoy_paths=["/lab-token"], observe_only=True)
+# Poll from one private consumer per worker, outside the request handler.
+batch = protected.pop_decoy_event()
+```
+
+Reserve an unused path. Start in observation. Verify proxy decoding, legitimate crawlers and false positives. With `observe_only=False`, a match returns an empty 404 before any database or app call. Subsequent ordinary requests retain their budget. A worker holds only the count and latest timestamp until drained. Shared deployments need identical path sets and a new private database when changing policy.
+
+| Signal | What it establishes |
+|---|---|
+| HTTP batch | `blocked` distinguishes enforcement from observation. No peer identifier, path or request headers. |
+| File canary | A foreground watcher detects metadata changes on its own synthetic marker. An access timestamp is only a hint. |
+| Endpoint collector | Project authorized Windows 4663 or macOS NOTIFY_OPEN events for one exact canary file. |
+| Recovery | Require an independently approved SHA-256 and optionally an Ed25519 signature over the source bytes. |
+
+The [operations guide](skills/defense-ledger/references/signals.md) includes a runnable correlation example, the event fields, stop conditions and signature checks. Keep one service and host per stream. Two distinct signal families within the default 60 seconds request investigation. The software does not block local analysis tools or prevent a process with read access from reading a file.
 
 ## One quota across two protocols
 
@@ -67,8 +93,10 @@ A Flask worker and a FastAPI worker handle the same client. Each worker can coun
 
 ```mermaid
 flowchart LR
-    W[WSGI] --> P[Peer identity]
-    A[ASGI HTTP] --> P
+    W[WSGI] --> D{Reserved path?}
+    A[ASGI HTTP] --> D
+    D -->|yes| N[404]
+    D -->|no| P[Peer identity]
     P --> Q{Quota}
     Q -->|exhausted| R[429]
     Q -->|reserved| H{Ready and slot free?}
@@ -77,7 +105,7 @@ flowchart LR
     B --> C[Release slot on completion]
 ```
 
-The diagram shows the enforced success path and two common rejections. In observation mode the app still receives would-be denials. [All failure modes and rollback](skills/defense-ledger/references/protection.md#5-observe-enforce-roll-back).
+The diagram shows enforcement. Observation forwards would-be denials to the application. [All failure modes and rollback](skills/defense-ledger/references/protection.md#5-observe-enforce-roll-back).
 
 Copy [guard.py](skills/defense-ledger/scripts/guard.py) into your application as `defense_guard.py`. Start in observation. These limits are examples for staging.
 
@@ -109,7 +137,7 @@ application = ASGIGuard(api, limit=30, window=10, max_inflight=12,
                         observe_only=True, **shared)
 ```
 
-Set `observe_only=False` for enforcement after validating false positives and rollback. Use a separate database for enforcement. For automatic pause and resume add a synchronous `ready` callback backed by a fresh local signal. Two consecutive healthy samples separated by `cooldown` seconds reopen admission.
+Construct a new wrapper with `observe_only=False` after validating false positives and rollback. Mode is read-only on a running wrapper. Use a separate database for enforcement. For automatic pause and resume add a synchronous `ready` callback backed by a fresh local signal. Two consecutive healthy samples separated by `cooldown` seconds reopen admission.
 
 | Boundary | Behavior |
 |---|---|
@@ -147,7 +175,7 @@ python3 -I examples/framework_check.py
 ```
 
 ```text
-Flask 200 -> FastAPI 200 -> FastAPI 429 | app calls=2 | limited=1
+Flask 200 -> decoy 404 -> FastAPI 200 -> FastAPI 429 | app calls=2 | limited=1
 ```
 
 [Concurrency tests](tests/test_shared.py) also start four independent processes with one seven-request budget. The test requires exactly seven app calls across forty attempts. This is a correctness check, not a throughput benchmark.
@@ -173,7 +201,7 @@ The [example](examples/review.md) intentionally exits **3** (HOLD). Other outcom
 To compare the downloadable archive byte for byte, use a trusted checkout of the **matching tag**. The [builder](tools/package.py) uses an explicit file list, LF normalization and fixed ZIP metadata. A checksum by itself does not authenticate a publisher.
 
 ```sh
-python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.1.zip
+python3 -I tools/package.py --verify /path/to/defense-ledger-v1.4.0.zip
 ```
 
 [77-source survey](docs/survey.md) · [Control tests](skills/defense-ledger/references/controls.md) · [Agent evaluations](docs/evaluation.md) · [MIT](LICENSE)

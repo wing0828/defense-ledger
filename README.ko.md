@@ -6,13 +6,13 @@
 [![release](https://img.shields.io/github/v/release/wing0828/defense-ledger)](https://github.com/wing0828/defense-ledger/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-167d62)](LICENSE)
 
-**Python 웹 서비스의 요청 한도, 동시 처리량, 장애 후 재개를 제어하는 미들웨어입니다.** 배포 판단에 필요한 증거 검토와 모의 사고 훈련은 별도의 Agent Skill로 제공합니다.
+**Python 웹 서비스에서 미끼 경로를 차단하고, 웹·파일 경보를 함께 분석하며, 검증한 정적 파일 사본을 자동 복구합니다.** 요청 한도와 동시 처리량 제어, 장애 후 재개, 증거 검토와 모의 사고 훈련도 지원합니다.
 
 [English](README.md) · [설치용 ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [운영 가이드](skills/defense-ledger/references/protection.md) · [보안 제보](SECURITY.md)
 
 ## AI 도구별 설치와 호출
 
-[릴리스](https://github.com/wing0828/defense-ledger/releases/latest)에서 **defense-ledger-v1.3.1.zip**을 받고 체크섬과 내용을 확인하세요. GitHub의 전체 소스 ZIP과 구분하세요. 소스를 이미 받았다면 [skills/defense-ledger](skills/defense-ledger/) 폴더를 사용합니다.
+[defense-ledger-v1.4.0.zip](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip)을 받고 [릴리스 체크섬](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0)과 내용을 확인하세요. 소스를 이미 받았다면 [skills/defense-ledger](skills/defense-ledger/) 폴더를 사용합니다.
 
 **IDE·CLI**에서는 압축을 푼 `defense-ledger` 폴더 전체를 프로젝트 루트 기준으로 아래 경로 한 곳에 넣고 새 세션을 여세요. Claude Code라면 `.claude/skills/defense-ledger/SKILL.md`가 되어야 합니다. `references/`, `scripts/`, `assets/`도 함께 두고 기존 설치본은 덮어쓰기 전에 백업하세요.
 
@@ -60,10 +60,36 @@ Windows에서는 `python3` 대신 `python`을 사용하세요. 설치용 ZIP을 
 PASS recovery: 200 -> 429 -> 503 -> 503 -> 200
 PASS WSGI + ASGI: 200 -> 200 -> 429
 PASS observe-only: forwarded=2 would_block=1
+PASS decoy: 404 -> 200 -> 429
+PASS synthetic HTTP + recovery: ESCALATE
 PASS temporary copy restored. No live controls installed.
 ```
 
 `--json`을 붙이면 동일한 결과를 CI에서 파싱할 수 있습니다. 자체 점검은 가상 요청과 임시 파일만 사용합니다. **앱에 미들웨어를 연결하거나 감시 도구를 실행해야 실제 보호가 시작됩니다.**
+
+## 미끼 경로를 차단하면 정상 요청도 막힐까?
+
+자체 점검은 동일한 접속 주소에 정상 요청 한 건을 허용합니다. 미끼 요청은 404로 끝나고 한도는 그대로 남습니다. 다음 정상 요청은 200, 한도를 초과한 요청은 429입니다. 마지막 `ESCALATE`는 서로 다른 모의 경보를 묶은 훈련 결과입니다.
+
+```python
+from defense_guard import Guard  # scripts/guard.py를 defense_guard.py로 복사
+
+protected = Guard(app, limit=30, window=10,
+                  decoy_paths=["/lab-token"], observe_only=True)
+# 워커별 수집기 하나가 요청 처리 경로 밖에서 주기적으로 호출
+batch = protected.pop_decoy_event()
+```
+
+실제 서비스에서는 사용하지 않는 경로를 지정하세요. 먼저 관찰 모드에서 프록시의 경로 변환, 정상 크롤러와 점검 트래픽을 확인합니다. `observe_only=False`로 전환하면 경로가 정확히 일치할 때 DB와 앱 호출 전에 빈 404를 반환합니다. 공유 DB를 쓰는 워커는 모두 같은 경로 목록을 사용하고, 정책 변경 시 새 전용 DB로 전환합니다.
+
+| 신호 | 확인할 수 있는 사실 |
+|---|---|
+| 웹 미끼 | `blocked`로 실제 차단과 관찰을 구분합니다. 횟수와 마지막 접촉 시각을 모으며 IP·경로·헤더는 내보내지 않습니다. |
+| 미끼 파일 | `signals.py watch`가 새로 만든 문서의 메타데이터 변화를 확인합니다. 접근 시각은 보조 신호입니다. |
+| 단말 감사 기록 | 승인된 수집기에서 Windows 4663 또는 macOS NOTIFY_OPEN 기록 중 지정한 파일에 해당하는 항목을 연결합니다. |
+| 자동 복구 | 별도 승인된 SHA-256을 확인합니다. 선택 기능인 Ed25519 서명 검증에는 `cryptography` 패키지가 필요합니다. |
+
+[경보·서명 운영 가이드](skills/defense-ledger/references/signals.md)에 실행 예제, 수집 필드, 종료 코드가 있습니다. 한 서비스와 한 호스트의 신호만 묶으세요. 기본 60초 안에 다른 종류의 신호 두 개가 겹치면 조사를 요청합니다. 파일 읽기 권한이 있는 로컬 프로세스는 계속 파일을 읽을 수 있습니다. REA·Ghidra 같은 도구 이름만으로 공격을 판단하지 않습니다.
 
 ## 워커가 4개인데 요청 한도가 왜 4배일까?
 
@@ -71,8 +97,10 @@ PASS temporary copy restored. No live controls installed.
 
 ```mermaid
 flowchart LR
-    W[WSGI] --> IP[접속 주소 확인]
-    A[ASGI HTTP] --> IP
+    W[WSGI] --> D{미끼 경로 일치}
+    A[ASGI HTTP] --> D
+    D -->|예| N[404]
+    D -->|아니요| IP[접속 주소 확인]
     IP --> Q{할당량}
     Q -->|초과| R[429]
     Q -->|확보| H{상태 정상 및 슬롯 여유}
@@ -118,13 +146,14 @@ application = ASGIGuard(api, limit=30, window=10, max_inflight=12,
 
 1. 프록시 뒤에서 앱이 읽는 주소를 확인합니다. WSGI는 `REMOTE_ADDR`, ASGI는 `scope["client"][0]`을 사용합니다. 미들웨어가 전달 헤더를 직접 해석하지 않습니다.
 2. `observe_only=True`에서 정상 요청의 예상 차단 건수와 지연을 측정합니다. 이 단계에서는 저장소 오류가 있어도 요청이 통과합니다.
-3. 검증된 소수 인스턴스에 `observe_only=False`와 별도 DB를 적용합니다. 관찰 모드와 강제 차단 모드에서 같은 DB를 사용하면 초기화가 거부됩니다.
+3. 기존 경보를 수집한 뒤 소수 인스턴스부터 `observe_only=False`와 별도 DB로 새 미들웨어를 생성합니다. 실행 중인 인스턴스의 모드는 읽기 전용입니다. 관찰 모드와 강제 차단 모드에서 같은 DB를 사용하면 초기화가 거부됩니다.
 4. 정상 트래픽 차단률이나 지연이 사전에 정한 한계를 넘으면 기존 앱 진입점으로 되돌립니다. 복귀 후 정상 요청과 상태 신호를 다시 확인합니다.
 
 ## 언제 차단하고 언제 풀리는가?
 
 | 신호 | 강제 모드 | 재개 조건 |
 |---|---|---|
+| 등록한 미끼 경로 | 404 | 해당 경로만 거절하며 정상 경로는 즉시 별도 평가 |
 | IP별 요청 한도 소진 | 429 | 다음 고정 시간 구간 |
 | `max_inflight` 소진 | 503 | 진행 중인 요청이 끝나 슬롯 반환 |
 | `ready()` 실패 | 503 | `cooldown` 간격으로 두 번 연속 정상 |
@@ -132,7 +161,7 @@ application = ASGIGuard(api, limit=30, window=10, max_inflight=12,
 | ASGI 대기열 포화 | 503 | 대기 중인 DB 작업 종료 |
 | 접속 주소 누락·오류 | 503 | 서버의 주소 전달 설정 정상화 |
 
-차단 응답에는 `Retry-After`와 `Cache-Control: no-store`가 포함됩니다. 요청 본문을 읽거나 결제 같은 작업을 자동 재시도하지 않습니다.
+모든 차단 응답에 `Cache-Control: no-store`를 넣고, 429와 503에만 `Retry-After`를 포함합니다. 요청 본문을 읽거나 결제 같은 작업을 자동 재시도하지 않습니다.
 
 - **상태 기반 재개**를 쓰려면 `ready=local_readiness, cooldown=5`를 추가합니다. 독립적으로 갱신한 로컬 신호의 유효기간을 확인한 뒤 정확히 True를 반환하는 동기 함수여야 합니다. 함수 안에서 네트워크를 호출하지 마세요. 재개 판정은 다음 요청이 들어올 때 수행합니다.
 - **할당량만 공유합니다.** 동시 처리량, 상태 판단, 지표는 워커별입니다. WSGI는 스트림이 닫힐 때, ASGI는 앱이 반환하거나 취소될 때 슬롯을 반환합니다. WebSocket과 lifespan은 그대로 통과합니다.
@@ -169,7 +198,7 @@ python3 -I examples/framework_check.py
 ```
 
 ```text
-Flask 200 -> FastAPI 200 -> FastAPI 429 | app calls=2 | limited=1
+Flask 200 -> decoy 404 -> FastAPI 200 -> FastAPI 429 | app calls=2 | limited=1
 ```
 
 ## 파일 복구와 모의 사고 훈련
@@ -190,7 +219,7 @@ Get-Content -Raw examples/release.json | python -I skills/defense-ledger/scripts
 동일한 릴리스 태그의 신뢰할 수 있는 소스에서 아래 명령으로 배포 ZIP을 바이트 단위로 재검증할 수 있습니다. 체크섬만으로 게시자 신원을 보장하지는 않습니다.
 
 ```sh
-python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.1.zip
+python3 -I tools/package.py --verify /path/to/defense-ledger-v1.4.0.zip
 ```
 
 [후보 77개와 선정 근거](docs/survey.md) · [조사 저장소 27개](docs/inventory.md) · [사고 인계](skills/defense-ledger/references/incident.md) · [평가 시나리오](docs/evaluation.md) · [MIT](LICENSE)

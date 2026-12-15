@@ -35,6 +35,7 @@ class PackageTests(unittest.TestCase):
                 cwd=Path(tmp) / "defense-ledger", timeout=20)
             self.assertEqual(json.loads(result), {
                 "synthetic": True, "shared": [200, 200, 429], "repairs": 1,
+                "decoy": [404, 200, 429], "correlated": "ESCALATE",
                 "recovery": [200, 429, 503, 503, 200], "would_block": 1,
             })
 

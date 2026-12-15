@@ -10,9 +10,9 @@ SKILL = ROOT / "skills" / "defense-ledger"
 FILES = (
     "LICENSE", "SKILL.md", "agents/openai.yaml", "assets/rabbit.jpg",
     "references/contract.md", "references/controls.md", "references/drill.md",
-    "references/incident.md", "references/protection.md",
+    "references/incident.md", "references/protection.md", "references/signals.md",
     "scripts/assess.py", "scripts/drill.py", "scripts/guard.py",
-    "scripts/mirror.py", "scripts/selfcheck.py",
+    "scripts/mirror.py", "scripts/selfcheck.py", "scripts/signals.py",
 )
 
 

@@ -4,7 +4,7 @@ The agent reviews evidence. Python middleware enforces request decisions. The se
 
 ## 1. Prove the installation
 
-Run `python3 -I scripts/selfcheck.py --json` from the installed folder. On Windows use `python`. The check uses synthetic requests, a test clock, a private temporary database and a temporary file. It binds no port. The expected shared sequence is `[200, 200, 429]`. Health recovery is `[200, 429, 503, 503, 200]`. No operational state is read.
+Run `python3 -I scripts/selfcheck.py --json` from the installed folder. On Windows use `python`. The check uses synthetic requests, a test clock, a private temporary database and a temporary file. It binds no port. The expected shared sequence is `[200, 200, 429]`. Health recovery is `[200, 429, 503, 503, 200]`. A decoy followed by two normal requests gives `[404, 200, 429]`. The simulated ESCALATE demonstrates correlation in a test. No operational state is read.
 
 ## 2. Choose the integration boundary
 
@@ -30,6 +30,7 @@ The policy sees WSGI REMOTE_ADDR or ASGI scope["client"][0]. IPv4-mapped IPv6 is
 | max_pending | 32 | ASGI only. Maximum outstanding shared quota checks per instance, including queued work. |
 | database, key | None, None | Supply both for same-host SQLite quotas. Otherwise memory-only state resets with the worker. |
 | observe_only | False | True forwards even would-be denials. It still counts attempts, samples readiness and updates the quota store. |
+| decoy_paths | Empty | [Exact reserved paths](signals.md) take precedence and skip quota, readiness and cap checks. Count observation and enforcement separately. |
 
 ## 3. Share only the quota
 
@@ -53,12 +54,12 @@ A short SQLite `BEGIN IMMEDIATE` transaction serializes rollover, capacity and p
 - Matching workers share **only** window start, table capacity and peer counts. Readiness, in-flight caps, executor slots and metrics stay local. A multi-host deployment needs a gateway or distributed quota service.
 - The store persists a keyed policy identifier and window-scoped HMAC-SHA256 tokens over normalized peer addresses. No raw IP or key is written by this module. Tokens remain sensitive pseudonyms. Old rows are logically cleared on the first request after expiry. There is no guaranteed physical erasure.
 - The shared clock uses wall time across restarts. A clock before the recorded start fails closed. Forward jumps can reset the window early. Local memory uses monotonic time.
-- Mismatched key, limit, window, capacity or observation mode fails construction. Plan a coordinated cutover to a new private path for policy or key changes. Do not mix shadow and enforced traffic in one file. A new file starts a fresh budget.
+- Mismatched key, limit, window, capacity, decoy path set or observation mode fails construction. Plan a coordinated cutover to a new private path for policy or key changes. Do not mix shadow and enforced traffic in one file. A new file starts a fresh budget.
 - On a missing live file, busy timeout or SQLite error, enforcement returns 503. Never fall back to independent counters silently. On a **fresh startup** an absent file is initialized. Investigate unexpected resets before restarting.
 
 ## 4. Understand the lifecycle
 
-Admission order is storage backpressure for shared ASGI, peer validation, quota reservation, readiness and finally the active-work cap. The first rejection wins. An attempt can consume quota even if the app is unhealthy or busy. Denials include Retry-After in seconds, Cache-Control no-store and an empty body. The gate does not read request bodies, retry requests or cancel running operations.
+Admission order is exact decoy matching, storage backpressure for shared ASGI, peer validation, quota reservation, readiness and finally the active-work cap. The first rejection wins. An attempt can consume quota even if the app is unhealthy or busy. Denials have an empty body and Cache-Control no-store. Only 429 and 503 include Retry-After in seconds. The gate does not read request bodies, retry requests or cancel running operations.
 
 For automatic pause and resume supply `ready=local_readiness`. Only literal True is healthy. Exceptions and stale or non-boolean results must be treated as unhealthy. The callback must check freshness itself. It executes under a lock and can run on the event loop. Never perform I/O, await, call this guard recursively or depend on an endpoint that the same guard blocks. Maintain a trusted, independently refreshed local signal.
 
@@ -79,6 +80,7 @@ Call `application.snapshot()` for a dictionary or `application.metrics()` for Pr
 | First decision | Enforced response | Investigation |
 |---|---|---|
 | allowed | App decides | Admission alone says nothing about downstream success |
+| decoy | 404 | Check reserved path ownership and private batches from pop_decoy_event() |
 | limited | 429 | Check peer normalization and burst distribution |
 | busy | 503 | Check work duration, streaming clients and worker capacity |
 | unready | 503 | Check signal freshness, check_errors and resumed |
@@ -92,6 +94,8 @@ Start in observation with an agreed legitimate-traffic sample. Validate would_bl
 **한국어 운영 요약** · 관찰 모드에서는 차단 대상 요청까지 통과합니다. 프록시 뒤에서는 서버가 전달하는 실제 주소를 먼저 확인하세요. 같은 호스트에서만 SQLite 파일과 키를 공유하고, 운영과 관찰은 서로 다른 파일을 사용하세요. 요청 한도만 공유됩니다. 동시 처리량과 상태 확인, 지표는 워커별입니다. 차단 모드에서 저장소 오류가 나면 503을 반환합니다. 오차단·지연이 사전에 정한 기준을 넘으면 기존 앱 진입점으로 복귀하고 상태를 재확인하세요.
 
 ## 6. Managed copy · 지정 복사본 자동 복구
+
+For a second trust check and private event export see [signed recovery and local signals](signals.md). Keep the managed file separate from any canary or forensic original.
 
 Use [mirror.py](../scripts/mirror.py) only for a disposable, non-sensitive static file in an owner-controlled local directory. It creates a **new** directory under an existing trusted parent and owns one file inside it. The source is read once. Supply a SHA-256 from an independently verified release or trusted baseline. Never derive trust from an unverified current file. Example syntax from the installed folder, replacing the sample arguments before use.
 
