@@ -10,6 +10,40 @@
 
 [한국어 개발자 가이드](README.ko.md) · [Download ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [Operations](skills/defense-ledger/references/protection.md) · [Security](SECURITY.md)
 
+## Choose your AI host
+
+Download **defense-ledger-v1.3.1.zip** from [Releases](https://github.com/wing0828/defense-ledger/releases/latest), verify the checksum and review its contents. Use the skill ZIP, not GitHub's source archive. Already cloned the repo? Use [skills/defense-ledger](skills/defense-ledger/).
+
+For an IDE or CLI, put the **whole extracted folder** under one project-relative parent below. Claude Code should see `.claude/skills/defense-ledger/SKILL.md`. Keep supporting files together, preserve local edits and open a new session.
+
+| Host · official docs | Parent directory | Invoke or upload |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `/defense-ledger` |
+| [Claude · Web](https://support.claude.com/en/articles/12512180-use-skills-in-claude) | Web upload | Plugins → Add → Upload plugin |
+| [Grok Build · Terminal](https://docs.grok.com/build/features/skills-plugins-marketplaces) | `.grok/skills/` | `/defense-ledger` |
+| [Grok Build · Agents Window](https://docs.grok.com/build/agents-window/skills) | `.agents/skills/` | `/defense-ledger` |
+| [Google Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `/defense-ledger` |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.gemini/skills/` | Check `/skills list`, then ask by name |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) | `.github/skills/` | Ask Copilot to use `defense-ledger` |
+| [Cursor](https://cursor.com/docs/context/skills) | `.cursor/skills/` | Select `defense-ledger` from the skills menu |
+| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/` | `$defense-ledger` |
+| [ChatGPT · Web](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) | Web upload | Skills → Add → Upload, if enabled |
+
+On Claude web, upload the intact skill ZIP and enable it. Older layouts may show Customize → Skills. For ChatGPT, follow the upload screen's format if your workspace enables Skills. Icons and script execution depend on the host. The table reflects vendor documentation, not end-to-end certification on every client.
+
+### Plain Grok chat and other hosts without skill installation
+
+Attach or paste [SKILL.md](skills/defense-ledger/SKILL.md) and only the needed reference, such as [controls.md](skills/defense-ledger/references/controls.md) for releases or [incident.md](skills/defense-ledger/references/incident.md) for handoffs. Try this synthetic case on any host.
+
+```text
+Use Defense Ledger to review this fictional case. An access removal ticket
+is closed but the latest effective grant report still shows the role.
+Separate conflicting evidence, unknowns and owner-specific retests.
+Do not send data, change systems or claim checks you did not run.
+```
+
+Look for a request to reconcile inherited rights and timestamps before closure. Chat instructions alone provide analysis. Request blocking requires application integration, and copy recovery requires a running local monitor.
+
 ## Run the contract
 
 ```sh
@@ -134,14 +168,7 @@ python3 -I skills/defense-ledger/scripts/assess.py --as-of 2026-03-08 --days 30 
 
 The [example](examples/review.md) intentionally exits **3** (HOLD). Other outcomes are 4 ESCALATE, 1 REVIEW, 2 invalid and 0 READY_FOR_REVIEW. Exit 0 never authorizes deployment. A drill score is not operational evidence.
 
-## Install the Agent Skill
-
-Verify the [release](https://github.com/wing0828/defense-ledger/releases/latest) against the published SHA-256. Inspect and extract the single `defense-ledger` folder under a trusted project's `.agents/skills/`. From source, copy `skills/defense-ledger/`. Preserve existing local changes. Start a new [Codex session](https://developers.openai.com/codex/skills/).
-
-```text
-$defense-ledger Review this sanitized rollout. Distinguish confirmed
-control failures from missing proof. Give me a stop condition and retest.
-```
+## Verify a release
 
 To compare the downloadable archive byte for byte, use a trusted checkout of the **matching tag**. The [builder](tools/package.py) uses an explicit file list, LF normalization and fixed ZIP metadata. A checksum by itself does not authenticate a publisher.
 

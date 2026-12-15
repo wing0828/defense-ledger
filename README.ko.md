@@ -10,6 +10,40 @@
 
 [English](README.md) · [설치용 ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [운영 가이드](skills/defense-ledger/references/protection.md) · [보안 제보](SECURITY.md)
 
+## AI 도구별 설치와 호출
+
+[릴리스](https://github.com/wing0828/defense-ledger/releases/latest)에서 **defense-ledger-v1.3.1.zip**을 받고 체크섬과 내용을 확인하세요. GitHub의 전체 소스 ZIP과 구분하세요. 소스를 이미 받았다면 [skills/defense-ledger](skills/defense-ledger/) 폴더를 사용합니다.
+
+**IDE·CLI**에서는 압축을 푼 `defense-ledger` 폴더 전체를 프로젝트 루트 기준으로 아래 경로 한 곳에 넣고 새 세션을 여세요. Claude Code라면 `.claude/skills/defense-ledger/SKILL.md`가 되어야 합니다. `references/`, `scripts/`, `assets/`도 함께 두고 기존 설치본은 덮어쓰기 전에 백업하세요.
+
+| 도구 · 공식 문서 | 폴더를 넣을 위치 | 호출 또는 업로드 |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/skills) | `.claude/skills/` | `/defense-ledger` |
+| [Claude · Web](https://support.claude.com/en/articles/12512180-use-skills-in-claude) | 웹 업로드 | Plugins → Add → Upload plugin |
+| [Grok Build · Terminal](https://docs.grok.com/build/features/skills-plugins-marketplaces) | `.grok/skills/` | `/defense-ledger` |
+| [Grok Build · Agents Window](https://docs.grok.com/build/agents-window/skills) | `.agents/skills/` | `/defense-ledger` |
+| [Google Antigravity](https://antigravity.google/docs/skills/) | `.agents/skills/` | `/defense-ledger` |
+| [Gemini CLI](https://geminicli.com/docs/cli/skills/) | `.gemini/skills/` | `/skills list`에서 확인 후 이름으로 요청 |
+| [GitHub Copilot](https://docs.github.com/en/copilot/how-tos/copilot-on-github/customize-copilot/customize-cloud-agent/add-skills) | `.github/skills/` | Copilot에 `defense-ledger` 사용 요청 |
+| [Cursor](https://cursor.com/docs/context/skills) | `.cursor/skills/` | 스킬 목록에서 `defense-ledger` 선택 |
+| [Codex](https://developers.openai.com/codex/skills/) | `.agents/skills/` | `$defense-ledger` |
+| [ChatGPT · Web](https://help.openai.com/en/articles/20001066-skills-in-chatgpt) | 웹 업로드 | 사용 가능한 경우 Skills → Add → Upload |
+
+**웹**에서는 조직 정책과 메뉴를 확인하세요. Claude는 설치 ZIP을 그대로 업로드하고 활성화합니다. 구형 화면에서는 Customize → Skills에서 업로드할 수 있습니다. ChatGPT는 Skills 업로드가 허용된 경우 화면에서 요구하는 파일 형식을 따르세요. 아이콘과 스크립트 실행 지원은 클라이언트마다 다릅니다.
+
+### 일반 Grok 채팅 등 설치 메뉴가 없는 환경
+
+[SKILL.md](skills/defense-ledger/SKILL.md)와 필요한 문서만 첨부하거나 내용을 붙여 넣으세요. 배포 판단은 [controls.md](skills/defense-ledger/references/controls.md), 사고 인계는 [incident.md](skills/defense-ledger/references/incident.md)를 사용합니다. 아래 예시는 모든 도구에서 비식별 자료로 시도할 수 있습니다.
+
+```text
+Defense Ledger 지침으로 다음 가상 상황을 검토해 줘.
+권한 회수 티켓은 완료됐지만 최신 실효 권한 보고서에는 역할이 남아 있어.
+증거 충돌, 미확인 사실, 담당자별 재검증 기준을 구분해 줘.
+외부 전송, 실제 설정 변경, 실행하지 않은 검사 결과 추정은 하지 마.
+```
+
+**확인 기준**은 권한 회수가 끝났다고 단정하지 않고 상속 권한과 보고서 시각의 대조를 요청하는 것입니다. 문서만 제공한 채팅은 설명과 판단을 지원합니다. 실제 웹 차단은 앱에 연결해야 하며 파일 복구에는 로컬 실행이 필요합니다. 표는 공식 문서 기준이며 모든 클라이언트에서 직접 실행 검증한 것은 아닙니다.
+
 ## 로컬에서 동작 확인하기
 
 macOS · Linux · Windows에서 Python 3.10 이상을 사용합니다. 핵심 기능은 표준 라이브러리만 사용합니다.
@@ -151,14 +185,7 @@ Get-Content -Raw examples/release.json | python -I skills/defense-ledger/scripts
 
 [합성 예제](examples/review.md)는 의도적으로 **HOLD, 종료 코드 3**을 반환합니다. 4는 사고 인계, 1은 추가 검토, 2는 잘못된 입력, 0은 사람의 검토 준비가 됐다는 의미입니다. 0을 자동 배포 승인으로 연결하지 마세요.
 
-## Codex에 설치하기
-
-[릴리스](https://github.com/wing0828/defense-ledger/releases/latest)의 설치 ZIP과 SHA-256을 대조한 뒤 내용을 검토합니다. 신뢰하는 프로젝트의 `.agents/skills/defense-ledger/` 아래에 `SKILL.md`가 위치해야 합니다. 소스에서는 `skills/defense-ledger/`만 복사합니다. 기존 변경을 보존한 뒤 새 대화를 여세요.
-
-```text
-$defense-ledger 결제 서비스의 권한 회수 기록과 실효 권한이 달라.
-제공한 요약만으로 배포 보류 근거, 추가 증거, 재검증 조건을 정리해 줘.
-```
+## 배포 ZIP 검증
 
 동일한 릴리스 태그의 신뢰할 수 있는 소스에서 아래 명령으로 배포 ZIP을 바이트 단위로 재검증할 수 있습니다. 체크섬만으로 게시자 신원을 보장하지는 않습니다.
 
