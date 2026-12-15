@@ -8,9 +8,27 @@
 
 [합성 예제 입력](examples/release.json)과 [판단 근거](examples/review.md)를 먼저 살펴보세요.
 
+## 모의해킹 방어 훈련
+
+설치 후 `$defense-ledger 랜섬웨어 모의 방어 훈련을 한 단계씩 진행해 줘`라고 요청하세요. 또는 설치한 스킬 폴더에서 Python 3.10 이상으로 직접 실행하세요.
+
+```powershell
+python -I scripts/drill.py ransomware --lang ko
+```
+
+| 시나리오 | 연습할 판단 |
+|---|---|
+| `identity` | 관리자 권한 탈취 의심과 업무 연속성 |
+| `ransomware` | 파일 접근 장애와 안전한 복구 시점 |
+| `supply-chain` | 신뢰할 수 없는 빌드와 운영 노출 |
+| `agent` | AI 에이전트의 자료 전송 시도 |
+| `false-alarm` | 정상 백업 작업과 경보 오탐 구분 |
+
+가상 사건 3단계에서 A/B/C를 선택하면 판단별 해설과 중대 오류가 표시됩니다. Q로 중단할 수 있습니다. [훈련 진행 방법](skills/defense-ledger/references/drill.md)도 참고하세요. 실제 공격이나 차단 명령을 실행하지 않으며 훈련 점수로 운영 환경의 안전성을 판단할 수 없습니다.
+
 ## Codex에서 시작하기
 
-1. [릴리스](https://github.com/wing0828/defense-ledger/releases)에서 스킬 ZIP과 체크섬을 받습니다. Windows에서는 `Get-FileHash .\defense-ledger-v1.0.0.zip -Algorithm SHA256` 결과를 체크섬과 대조합니다.
+1. [릴리스](https://github.com/wing0828/defense-ledger/releases)에서 스킬 ZIP과 체크섬을 받습니다. Windows에서는 `Get-FileHash .\defense-ledger-v1.1.0.zip -Algorithm SHA256` 결과를 체크섬과 대조합니다.
 2. 압축을 풀고 내용을 검토한 뒤, 신뢰하는 프로젝트의 `.agents/skills/` 또는 개인용 `~/.agents/skills/` 안에 `defense-ledger` 폴더를 넣습니다. 소스 전체를 받았다면 `skills/defense-ledger/`만 복사합니다. 기존 설치본을 덮어쓰지 마세요.
 3. 해당 프로젝트에서 새 대화를 열고 아래처럼 요청합니다. [Codex 설치 경로 안내](https://developers.openai.com/codex/skills/)도 참고하세요.
 

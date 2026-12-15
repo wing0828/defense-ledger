@@ -8,6 +8,16 @@
 
 The example uses synthetic data. [Try the packet](examples/release.json) or [read the review](examples/review.md).
 
+## Run a simulated defense exercise
+
+Ask `$defense-ledger to run a ransomware tabletop one round at a time`, or run from the installed skill folder with Python 3.10+.
+
+```sh
+python -I scripts/drill.py ransomware
+```
+
+Choose `identity`, `ransomware`, `supply-chain`, `agent` or `false-alarm`. Enter A/B/C for each decision, or Q to stop. Add `--lang ko` for Korean. After three decisions, review the rationale and critical misses. [Facilitator guide](skills/defense-ledger/references/drill.md). Synthetic events only. A drill score cannot establish operational readiness.
+
 ## Use the skill
 
 1. Download the skill ZIP from [Releases](https://github.com/wing0828/defense-ledger/releases) and check its SHA-256 against the published checksum. Inspect the files before enabling them. The ZIP contains one folder named `defense-ledger`.
