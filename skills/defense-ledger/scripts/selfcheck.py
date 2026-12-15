@@ -1,5 +1,9 @@
-"""Exercise the bundled controls with no server, network or user files."""
+"""Exercise bundled controls with synthetic requests and a disposable directory."""
+import argparse
+import asyncio
 import hashlib
+import json
+import os
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,9 +15,9 @@ from mirror import Mirror
 sys.path.pop(0)
 
 
-def verify(condition):
+def verify(condition, name):
     if not condition:
-        raise RuntimeError("Self-check failed")
+        raise RuntimeError(f"Self-check failed: {name}")
 
 
 def application(environ, start_response):
@@ -21,25 +25,70 @@ def application(environ, start_response):
     return [b"demo"]
 
 
-def main():
+def request(gate):
+    codes = []
+    body = gate({"REMOTE_ADDR": "192.0.2.1"}, lambda line, _: codes.append(int(line[:3])))
+    list(body)
+    return codes[0]
+
+
+def recovery():
     states = iter([True, False, True, True])
     gate = guard.Guard(application, limit=1, window=2, cooldown=2, ready=lambda: next(states))
     responses = []
     with patch.object(guard, "monotonic") as clock:
         for now in (0, 1, 2, 4, 6):
             clock.return_value = now
-            gate({"REMOTE_ADDR": "192.0.2.1"}, lambda status, _: responses.append(status[:3]))
-    verify(responses == ["200", "429", "503", "503", "200"])
-    print("PASS request limit, pause, recovery:", " -> ".join(responses))
+            responses.append(request(gate))
+    verify(responses == [200, 429, 503, 503, 200], "recovery")
+    return responses
+
+
+async def shared(root):
+    config = dict(limit=2, window=60, key=os.urandom(32), database=root / "check.sqlite")
+    codes = [request(guard.Guard(application, **config))]
+
+    async def backend(scope, receive, send):
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"demo"})
+
+    async def collect(event):
+        if event["type"] == "http.response.start":
+            codes.append(event["status"])
+
+    gate = guard.ASGIGuard(backend, **config)
+    for _ in range(2):
+        await gate({"type": "http", "client": ("192.0.2.1", 1234)}, None, collect)
+    verify(codes == [200, 200, 429], "shared quota")
+    return codes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    responses = recovery()
+    shadow = guard.Guard(application, limit=1, window=60, observe_only=True)
+    verify([request(shadow), request(shadow)] == [200, 200], "observe-only forwarding")
+    verify(shadow.snapshot().get("would_block") == 1, "observe-only count")
     with TemporaryDirectory() as directory:
-        root = Path(directory)
+        root = Path(directory).resolve()
+        codes = asyncio.run(shared(root))
         source = root / "sample.txt"
         source.write_bytes(b"approved demo")
         copy = Mirror(source, root / "copy", hashlib.sha256(b"approved demo").hexdigest())
         copy.target.write_bytes(b"changed demo")
-        verify(copy.check() and copy.target.read_bytes() == b"approved demo")
-        verify(source.read_bytes() == b"approved demo")
-    print("PASS temporary copy restored. No live controls installed.")
+        verify(copy.check() and copy.target.read_bytes() == b"approved demo", "repair")
+        verify(source.read_bytes() == b"approved demo", "source preservation")
+    report = dict(synthetic=True, recovery=responses, shared=codes,
+                  would_block=shadow.snapshot()["would_block"], repairs=copy.repairs)
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+    else:
+        print("PASS recovery:", " -> ".join(map(str, responses)))
+        print("PASS WSGI + ASGI:", " -> ".join(map(str, codes)))
+        print("PASS observe-only: forwarded=2 would_block=1")
+        print("PASS temporary copy restored. No live controls installed.")
 
 
 if __name__ == "__main__":

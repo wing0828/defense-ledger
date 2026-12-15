@@ -155,6 +155,20 @@ class MirrorTests(unittest.TestCase):
             copy.check()
         self.assertEqual(copy.target.read_bytes(), b"investigate")
 
+    def test_replacement_during_open_refused(self):
+        copy = self.create()
+        replacement = self.root / "replacement"
+        replacement.write_bytes(b"not the inspected file")
+        original_open = os.open
+
+        def swapped(path, flags):
+            replacement.replace(path)
+            return original_open(path, flags)
+
+        with patch.object(mirror.os, "open", swapped), self.assertRaises(ValueError):
+            copy.check()
+        self.assertEqual(copy.target.read_bytes(), b"not the inspected file")
+
     def test_link_refused(self):
         copy = self.create()
         copy.target.unlink()

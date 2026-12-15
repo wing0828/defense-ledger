@@ -5,3 +5,7 @@ __pycache__/
 private/
 packet.json
 report.json
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*

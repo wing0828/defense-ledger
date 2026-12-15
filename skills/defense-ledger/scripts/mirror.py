@@ -17,7 +17,12 @@ def inspect(path):
         raise ValueError("Reparse point refused")
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError("Only single-link regular files are supported")
-    with path.open("rb") as source:
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as source:
+        opened = os.fstat(source.fileno())
+        if not os.path.samestat(info, opened) or opened.st_nlink != 1:
+            raise ValueError("File identity changed before read")
         return source.read(MAX_BYTES + 1)
 
 
@@ -26,7 +31,8 @@ class Mirror:
 
     def __init__(self, source, directory, expected):
         self.data = inspect(source)
-        if not self.data or len(self.data) > MAX_BYTES or hashlib.sha256(self.data).hexdigest() != expected.lower():
+        valid_size = 0 < len(self.data) <= MAX_BYTES
+        if not valid_size or hashlib.sha256(self.data).hexdigest() != expected.lower():
             raise ValueError("Invalid size or SHA-256 mismatch")
         directory.mkdir(mode=0o700)
         self.directory = directory
@@ -42,17 +48,18 @@ class Mirror:
 
     def _publish(self):
         self._check_directory()
-        stream = NamedTemporaryFile(dir=self.directory, delete=False)
-        temp = Path(stream.name)
+        temp = None
         try:
-            with stream:
+            with NamedTemporaryFile(dir=self.directory, delete=False) as stream:
+                temp = Path(stream.name)
                 stream.write(self.data)
                 stream.flush()
                 os.fsync(stream.fileno())
             self._check_directory()
             os.replace(temp, self.target)
         finally:
-            temp.unlink(missing_ok=True)
+            if temp is not None:
+                temp.unlink(missing_ok=True)
         if inspect(self.target) != self.data:
             raise ValueError("Publication verification failed")
 

@@ -1,82 +1,152 @@
 # Defense Ledger
 
-[한국어](README.ko.md) · [Skill](skills/defense-ledger/SKILL.md) · [77-source survey](docs/survey.md) · [Worked example](examples/review.md) · [Security](SECURITY.md)
+[![CI](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml)
+[![release](https://img.shields.io/github/v/release/wing0828/defense-ledger)](https://github.com/wing0828/defense-ledger/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-167d62)](LICENSE)
 
-**Should we release, investigate or ask for more evidence?** Defense Ledger combines optional application controls with a read-only review workflow for teams reviewing security controls, incident handoffs and recovery exercises. It turns sanitized observations into a recommendation, the evidence that could change it and a test for closing each open item.
+**HTTP admission control for Python.** WSGI/ASGI middleware, an offline incident drill runner and an Agent Skill for evidence-based release reviews. Python 3.10+ · standard library at runtime · macOS, Linux and Windows.
 
-> **HOLD · S0007** — Approval records and effective access disagree. Build provenance is unresolved. Seven controls have no evidence. Ask Identity to reconcile the grants and Release Engineering to match the deployed artifact to its approved source before reconsidering.
+[한국어 개발자 가이드](README.ko.md) · [Download ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [Operations](skills/defense-ledger/references/protection.md) · [Security](SECURITY.md)
 
-The example uses synthetic data. [Try the packet](examples/release.json) or [read the review](examples/review.md).
-
-## Live controls for macOS, Windows and Linux
-
-[Download the v1.2.0 skill](https://github.com/wing0828/defense-ledger/releases/download/v1.2.0/defense-ledger-v1.2.0.zip). From the extracted skill folder run `python3 -I scripts/selfcheck.py` on Mac/Linux or `python -I scripts/selfcheck.py` on Windows. Requires Python 3.10+, standard library only.
-
-- **WSGI middleware** applies per-peer request limits and automatically reopens each fixed window. With a local readiness callback it pauses unhealthy traffic and resumes after two spaced healthy observations.
-- **Managed copy repair** restores one designated disposable copy from SHA-256-pinned bytes after a change or deletion. It stops on a fourth change for investigation.
-
-[Integration, limits and rollback](skills/defense-ledger/references/protection.md) · Installation and the temporary self-check do not enable protection. The modules require explicit integration or launch. No host-wide firewall or background service is installed.
-
-## Run a simulated defense exercise
-
-Ask `$defense-ledger to run a ransomware tabletop one round at a time`, or run from the installed skill folder with Python 3.10+.
+## Run the contract
 
 ```sh
-python -I scripts/drill.py ransomware
+git clone https://github.com/wing0828/defense-ledger.git
+cd defense-ledger
+python3 -I skills/defense-ledger/scripts/selfcheck.py
 ```
-
-Choose `identity`, `ransomware`, `supply-chain`, `agent` or `false-alarm`. Enter A/B/C for each decision, or Q to stop. Add `--lang ko` for Korean. After three decisions, review the rationale and critical misses. [Facilitator guide](skills/defense-ledger/references/drill.md). Synthetic events only. A drill score cannot establish operational readiness.
-
-## Use the skill
-
-1. Download the skill ZIP from [Releases](https://github.com/wing0828/defense-ledger/releases) and check its SHA-256 against the published checksum. Inspect the files before enabling them. The ZIP contains one folder named `defense-ledger`.
-2. Put that folder in a trusted project's `.agents/skills/` or your personal `~/.agents/skills/` for [Codex](https://developers.openai.com/codex/skills/). From a source checkout, copy only `skills/defense-ledger/`. Preserve the folder structure. Avoid overwriting an existing install.
-3. Start a fresh session in the project and mention `$defense-ledger`. The written workflow works without Python. The optional helper runs on Python 3.10+ with no packages to install.
 
 ```text
-Use $defense-ledger for this release review. Only use this summary.
-An approved role removal is recorded, but the current effective grant
-report still lists the role. A restore job succeeded with no service
-acceptance record. Distinguish gaps from unknowns and name the next test.
+PASS recovery: 200 -> 429 -> 503 -> 503 -> 200
+PASS WSGI + ASGI: 200 -> 200 -> 429
+PASS observe-only: forwarded=2 would_block=1
+PASS temporary copy restored. No live controls installed.
 ```
 
-## What it covers
+Use `python` on Windows. Add `--json` for CI. The check uses synthetic requests, controlled time and disposable files. It opens no listener. **Protection begins only when the application is wrapped or the copy monitor is running.**
 
-| Decision | Evidence to bring | What you get |
-|---|---|---|
-| Release or access review | Scope, effective permissions, runtime settings, build identity and approvals | Prioritized blockers, contrary observations and retest criteria |
-| Incident handoff | Sanitized alert summary, timing, impact and collection gaps | Private escalation brief, alternative explanations and decision authority |
-| Recovery drill | Consistent data point, disruption time, business acceptance and targets | Separate RTO and RPO calculations, integrity questions and return conditions |
+## One quota across two protocols
 
-The [12 control tests](skills/defense-ledger/references/controls.md) also cover ownership, inventory, secrets, telemetry, alerting, changes and backups. [Incident guidance](skills/defense-ledger/references/incident.md) works without a complete assessment.
+A Flask worker and a FastAPI worker handle the same client. Each worker can count perfectly and still double the intended limit. Give both the same local SQLite file, policy and secret to serialize quota reservations across processes on one host.
 
-## Reproduce the offline example
+```mermaid
+flowchart LR
+    W[WSGI] --> P[Peer identity]
+    A[ASGI HTTP] --> P
+    P --> Q{Quota}
+    Q -->|exhausted| R[429]
+    Q -->|reserved| H{Ready and slot free?}
+    H -->|no| U[503]
+    H -->|yes| B[Application]
+    B --> C[Release slot on completion]
+```
 
-Run from the repository root. This deliberately returns **3**. For a skill-only install use the [packet contract](skills/defense-ledger/references/contract.md).
+The diagram shows the enforced success path and two common rejections. In observation mode the app still receives would-be denials. [All failure modes and rollback](skills/defense-ledger/references/protection.md#5-observe-enforce-roll-back).
+
+Copy [guard.py](skills/defense-ledger/scripts/guard.py) into your application as `defense_guard.py`. Start in observation. These limits are examples for staging.
+
+```python
+from defense_guard import ASGIGuard, Guard
+
+# Flask. Keep the original Flask object and wrap the WSGI callable.
+flask_app.wsgi_app = Guard(
+    flask_app.wsgi_app, limit=30, window=10, max_inflight=12, observe_only=True
+)
+
+# FastAPI. Point the ASGI server at application.
+application = ASGIGuard(
+    api, limit=30, window=10, max_inflight=12, observe_only=True
+)
+```
+
+These two minimal examples keep **independent in-memory quotas**. To share, pass the following options to **both** constructors. Provision a private absolute path and the same random key of at least 32 bytes. Never generate a new key per worker.
+
+```python
+import os
+
+shared = {
+    "database": os.environ["LEDGER_DB"],
+    "key": bytes.fromhex(os.environ["LEDGER_KEY_HEX"]),
+}
+# Example replacement for the ASGI binding above.
+application = ASGIGuard(api, limit=30, window=10, max_inflight=12,
+                        observe_only=True, **shared)
+```
+
+Set `observe_only=False` for enforcement after validating false positives and rollback. Use a separate database for enforcement. For automatic pause and resume add a synchronous `ready` callback backed by a fresh local signal. Two consecutive healthy samples separated by `cooldown` seconds reopen admission.
+
+| Boundary | Behavior |
+|---|---|
+| Identity | Server peer IP, mapped IPv4 normalized. Forwarded headers ignored. Validate proxy behavior before rollout. |
+| Quota | Fixed window. Memory by default. Optional same-host SQLite with window-scoped HMAC peer keys. |
+| Contention | Store errors return 503 in enforcement. ASGI offloads SQLite with a bounded pending queue. |
+| Concurrency | Per-instance `max_inflight`. WSGI holds through stream close. ASGI releases on return, error or cancellation. |
+| Transport | Only HTTP. WebSocket and lifespan pass through. No retries of application operations. |
+
+For multiple hosts, upstream bandwidth protection or a shared distributed identity layer, use a gateway. Keep readiness, administration and telemetry independent of the protected route.
+
+## Inspect the decision
+
+```python
+print(application.snapshot())  # Instance counters and state
+print(application.metrics())   # Prometheus text, no public endpoint
+```
+
+Use a private exporter. Counter labels are fixed. No peer IP, URL, header or user identifier appears in the output. The query below estimates the fraction of requests that observation would have blocked across an observation-only job. An empty denominator produces no useful ratio.
+
+```promql
+sum(rate(defense_ledger_would_block_total{job="ledger-shadow"}[5m]))
+/
+sum(rate(defense_ledger_decisions_total{job="ledger-shadow"}[5m]))
+```
+
+### Reproduce the integration test
+
+The core suite requires no third-party packages. The optional [framework check](examples/framework_check.py) runs Flask and FastAPI in process and parses the metrics. Use an isolated Python 3.12 environment for the optional dependencies.
 
 ```sh
-python -I skills/defense-ledger/scripts/assess.py --as-of 2026-03-08 --days 30 < examples/release.json
+python3 -I -m unittest discover -s tests -v
+python3 -m pip install flask==3.1.3 fastapi==0.168.1 httpx==0.29.0 prometheus-client==0.26.0
+python3 -I examples/framework_check.py
 ```
 
-```powershell
-Get-Content -Raw examples/release.json | python -I skills/defense-ledger/scripts/assess.py --as-of 2026-03-08 --days 30
-$LASTEXITCODE
+```text
+Flask 200 -> FastAPI 200 -> FastAPI 429 | app calls=2 | limited=1
 ```
 
-| Exit | Meaning |
-|---|---|
-| 4 · ESCALATE | Suspected or confirmed incident. Contact the authorized lead immediately. |
-| 3 · HOLD | An open gap or conflict requires resolution. |
-| 1 · REVIEW | Evidence or incident status is incomplete. |
-| 0 · READY_FOR_REVIEW | All twelve have current support. A human still decides. |
-| 2 · Invalid | Correct the packet or command. No decision was produced. |
+[Concurrency tests](tests/test_shared.py) also start four independent processes with one seven-request budget. The test requires exactly seven app calls across forty attempts. This is a correctness check, not a throughput benchmark.
 
-**Boundary.** The helper checks assertions. It cannot authenticate evidence, inspect live systems or determine compliance. Fabricated input can produce false reassurance. Never wire exit 0 directly to deployment. The helper has no network calls. Your AI host may transmit prompts, so use approved environments and minimized input.
+## Beyond HTTP
 
-## Evaluation and sources
+| Component | Entry point | What you can verify |
+|---|---|---|
+| Managed copy | [mirror.py](skills/defense-ledger/references/protection.md) | Pin one non-sensitive static file, restore a disposable copy up to three times, stop on the fourth change. |
+| Tabletop | [drill.py](skills/defense-ledger/references/drill.md) | Five synthetic scenarios, three decisions each. Critical mistakes trigger retraining. |
+| Evidence | [assess.py](skills/defense-ledger/references/contract.md) | Twelve controls. Separate missing evidence, stale observations and unresolved conflicts. |
+| Handoff | [Incident worksheet](skills/defense-ledger/references/incident.md) | Scope uncertainty and calculate RTO and RPO independently. |
 
-Run `python -I -m unittest discover -s tests -v` from the checkout. Use the [decision exercises](docs/evaluation.md) to evaluate the agent separately from the helper. The [survey](docs/survey.md) records 17 selected principles, 59 specialist references and one exclusion. No third-party skill code is included.
+```sh
+python3 -I skills/defense-ledger/scripts/drill.py ransomware
+python3 -I skills/defense-ledger/scripts/assess.py --as-of 2026-03-08 --days 30 < examples/release.json
+```
 
-The workflow uses the [NIST Cybersecurity Framework](https://www.nist.gov/cyberframework) as organizational context, [NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) for incident response context and [GitHub secure use guidance](https://docs.github.com/en/actions/reference/security/secure-use) for CI trust boundaries. The control set and decisions are project-specific. No certification or endorsement is implied.
+The [example](examples/review.md) intentionally exits **3** (HOLD). Other outcomes are 4 ESCALATE, 1 REVIEW, 2 invalid and 0 READY_FOR_REVIEW. Exit 0 never authorizes deployment. A drill score is not operational evidence.
 
-[MIT](LICENSE) · Contributions should include synthetic tests and avoid real incident data.
+## Install the Agent Skill
+
+Verify the [release](https://github.com/wing0828/defense-ledger/releases/latest) against the published SHA-256. Inspect and extract the single `defense-ledger` folder under a trusted project's `.agents/skills/`. From source, copy `skills/defense-ledger/`. Preserve existing local changes. Start a new [Codex session](https://developers.openai.com/codex/skills/).
+
+```text
+$defense-ledger Review this sanitized rollout. Distinguish confirmed
+control failures from missing proof. Give me a stop condition and retest.
+```
+
+To compare the downloadable archive byte for byte, use a trusted checkout of the **matching tag**. The [builder](tools/package.py) uses an explicit file list, LF normalization and fixed ZIP metadata. A checksum by itself does not authenticate a publisher.
+
+```sh
+python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.0.zip
+```
+
+[77-source survey](docs/survey.md) · [Control tests](skills/defense-ledger/references/controls.md) · [Agent evaluations](docs/evaluation.md) · [MIT](LICENSE)
+
+Design references include [NIST CSF](https://www.nist.gov/cyberframework), [NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) and [GitHub secure use](https://docs.github.com/en/actions/reference/security/secure-use). Decision labels are project-specific. No certification is implied.

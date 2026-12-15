@@ -11,4 +11,12 @@ Never submit real logs, credentials, customer records, production identifiers or
 - Use a trusted interpreter, local input, fixed arguments and an approved AI environment. Model instructions alone cannot enforce isolation. Restrict tools and network access independently.
 - Assessment results are advisory. The separate [optional controls](skills/defense-ledger/references/protection.md) can deny requests or overwrite their dedicated disposable copy. Verify the deployment boundary, rollback and access permissions first. Do not use the mirror in shared or adversarial local directories.
 
+## Deployment assumptions
+
+- Use trusted server peer metadata. Review forwarded address normalization at the edge. The guard covers HTTP after the request has reached the Python server.
+- Use private host-local storage for shared quotas. Per-window tokens are pseudonymous. Restrict access to the database, its journals and the key. Set a retention policy. Rotation requires coordinated deployment to a fresh path.
+- Observation intentionally forwards requests. Enforcing instances deny on shared store errors. Keep monitoring and emergency rollback independent. Treat a stalled readiness callback as a service risk.
+- Never run the mirror in an adversarial directory. The file identity checks reduce accidental replacement risk but cannot protect a compromised host. Preserve incident evidence separately.
+- Rebuild a release with `python -I tools/package.py --verify PATH_TO_ZIP` from the matching trusted source. Compare the digest with the CI logs and the release. These are integrity checks, not a publisher signature.
+
 보안 문제는 위 비공개 신고 경로로 알려 주세요. 실제 운영 자료 대신 가상 예시를 사용하세요. 진행 중인 사고는 소속 조직의 공식 대응 채널로 인계하세요.
