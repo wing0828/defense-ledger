@@ -1,4 +1,4 @@
 interface:
   display_name: "Defense Ledger"
-  short_description: "Review security evidence and run defensive drills"
+  short_description: "Review evidence, run drills and configure app protection"
   default_prompt: "Use $defense-ledger to review sanitized control evidence and prioritize verification work."

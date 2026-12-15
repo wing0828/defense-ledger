@@ -1,6 +1,6 @@
 ---
 name: defense-ledger
-description: Review sanitized security evidence for a release, access review, incident handoff or recovery drill. Separate control gaps from missing proof and produce an owned verification plan. Run simulated attack-defense tabletop exercises. Use for 모의해킹 방어 훈련, 방어 점검, 보안 증적 검토, 사고 대응 인계, 복구 훈련. Excludes live probing and automatic remediation.
+description: Review sanitized security evidence for a release, access review, incident handoff or recovery drill. Separate control gaps from missing proof and produce an owned verification plan. Run simulated attack-defense tabletop exercises. Use for 모의해킹 방어 훈련, 방어 점검, 보안 증적 검토, 사고 대응 인계, 복구 훈련. Help integrate optional WSGI rate limits, health-based reopening and pinned file copy repair on macOS, Windows and Linux (실시간 차단, 자동 복구).
 ---
 
 # Defense Ledger
@@ -11,6 +11,7 @@ Answer the decision the requester actually faces. Use their language. Start with
 
 - For an explicitly simulated attack or defensive tabletop, use [drill mode](references/drill.md). Show one synthetic round at a time. Do not mix simulated and real evidence.
 - A credible real-world signal of ongoing harm, unauthorized activity or loss of control takes precedence. Use [incident and recovery](references/incident.md) immediately. Do not wait for a complete packet, a score or a tool. An unverified signal can justify escalation without proving compromise.
+- For live protection integration, recovery configuration or safe local verification use [optional controls](references/protection.md). Keep reviews read-only. Distinguish a demonstrated self-check from actually installed protection.
 - For a release or posture review, use the relevant rows of [control tests](references/controls.md). For one question, answer it directly. For a broad review cover all twelve rows and show omissions.
 - For a recovery drill or post-incident decision, use [incident and recovery](references/incident.md) and the relevant control tests.
 - For reproducible aggregation of a single full-scope review, use [input contract](references/contract.md) and the bundled local helper. A partial or multi-policy review can stay narrative. No helper is needed to read evidence.

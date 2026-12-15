@@ -9,6 +9,6 @@ Never submit real logs, credentials, customer records, production identifiers or
 - Inspect the skill before enabling it. Prefer a reviewed revision. A checksum from the same release helps detect corruption but cannot prove publisher identity.
 - Treat every observation as an assertion. Keep original evidence, ID mapping, approvals and packet history in a separate protected store. The helper does not verify signatures or enforce organizational policy.
 - Use a trusted interpreter, local input, fixed arguments and an approved AI environment. Model instructions alone cannot enforce isolation. Restrict tools and network access independently.
-- The recommendation is advisory. No automated deployment, containment, operational testing or notification is provided.
+- Assessment results are advisory. The separate [optional controls](skills/defense-ledger/references/protection.md) can deny requests or overwrite their dedicated disposable copy. Verify the deployment boundary, rollback and access permissions first. Do not use the mirror in shared or adversarial local directories.
 
 보안 문제는 위 비공개 신고 경로로 알려 주세요. 실제 운영 자료 대신 가상 예시를 사용하세요. 진행 중인 사고는 소속 조직의 공식 대응 채널로 인계하세요.

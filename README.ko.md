@@ -8,6 +8,22 @@
 
 [합성 예제 입력](examples/release.json)과 [판단 근거](examples/review.md)를 먼저 살펴보세요.
 
+## 실시간 차단과 자동 복구 · macOS / Windows / Linux
+
+[설치용 ZIP](https://github.com/wing0828/defense-ledger/releases/download/v1.2.0/defense-ledger-v1.2.0.zip)을 검토하고 압축을 푼 뒤 `defense-ledger` 폴더에서 아래 명령 중 하나를 실행하세요. Python 3.10 이상을 사용합니다. 소스 저장소에서는 먼저 `skills/defense-ledger`로 이동하세요.
+
+| 환경 | 로컬 자체 점검 |
+|---|---|
+| Mac · Linux | `python3 -I scripts/selfcheck.py` |
+| Windows | `python -I scripts/selfcheck.py` |
+
+두 줄에 PASS가 나오면 가상 요청과 임시 파일로 동작을 확인한 것입니다. **설치나 자체 점검만으로 PC 전체 또는 운영 서비스에 보호가 켜지지 않습니다.**
+
+- **웹/API** — Python WSGI 앱에 연결하면 IP별 한도 초과 요청을 429로 차단하고 다음 구간에 다시 허용합니다. 상태 확인 함수를 연결하면 이상 시 503으로 중단하고 두 번 연속 정상 확인 후 재개합니다.
+- **파일** — 별도 실행한 감시 도구가 새 전용 폴더의 복사본 하나를 약 1초마다 확인합니다. 변경·삭제 시 사전 검증된 내용으로 최대 세 번 복구합니다. 원본에는 쓰지 않습니다.
+
+[연결 방법과 중단·복구 조건](skills/defense-ledger/references/protection.md)을 확인하세요. 운영 적용 전 주소 식별, 오차단 기준, 서비스별 복귀 절차를 검증해야 합니다.
+
 ## 모의해킹 방어 훈련
 
 설치 후 `$defense-ledger 랜섬웨어 모의 방어 훈련을 한 단계씩 진행해 줘`라고 요청하세요. 또는 설치한 스킬 폴더에서 Python 3.10 이상으로 직접 실행하세요.
@@ -28,7 +44,7 @@ python -I scripts/drill.py ransomware --lang ko
 
 ## Codex에서 시작하기
 
-1. [릴리스](https://github.com/wing0828/defense-ledger/releases)에서 스킬 ZIP과 체크섬을 받습니다. Windows에서는 `Get-FileHash .\defense-ledger-v1.1.0.zip -Algorithm SHA256` 결과를 체크섬과 대조합니다.
+1. [릴리스](https://github.com/wing0828/defense-ledger/releases)에서 스킬 ZIP과 체크섬을 받습니다. Windows에서는 `Get-FileHash .\defense-ledger-v1.2.0.zip -Algorithm SHA256` 결과를 체크섬과 대조합니다.
 2. 압축을 풀고 내용을 검토한 뒤, 신뢰하는 프로젝트의 `.agents/skills/` 또는 개인용 `~/.agents/skills/` 안에 `defense-ledger` 폴더를 넣습니다. 소스 전체를 받았다면 `skills/defense-ledger/`만 복사합니다. 기존 설치본을 덮어쓰지 마세요.
 3. 해당 프로젝트에서 새 대화를 열고 아래처럼 요청합니다. [Codex 설치 경로 안내](https://developers.openai.com/codex/skills/)도 참고하세요.
 

@@ -2,11 +2,20 @@
 
 [한국어](README.ko.md) · [Skill](skills/defense-ledger/SKILL.md) · [77-source survey](docs/survey.md) · [Worked example](examples/review.md) · [Security](SECURITY.md)
 
-**Should we release, investigate or ask for more evidence?** Defense Ledger is a read-only Agent Skill for teams reviewing security controls, incident handoffs and recovery exercises. It turns sanitized observations into a recommendation, the evidence that could change it and a test for closing each open item.
+**Should we release, investigate or ask for more evidence?** Defense Ledger combines optional application controls with a read-only review workflow for teams reviewing security controls, incident handoffs and recovery exercises. It turns sanitized observations into a recommendation, the evidence that could change it and a test for closing each open item.
 
 > **HOLD · S0007** — Approval records and effective access disagree. Build provenance is unresolved. Seven controls have no evidence. Ask Identity to reconcile the grants and Release Engineering to match the deployed artifact to its approved source before reconsidering.
 
 The example uses synthetic data. [Try the packet](examples/release.json) or [read the review](examples/review.md).
+
+## Live controls for macOS, Windows and Linux
+
+[Download the v1.2.0 skill](https://github.com/wing0828/defense-ledger/releases/download/v1.2.0/defense-ledger-v1.2.0.zip). From the extracted skill folder run `python3 -I scripts/selfcheck.py` on Mac/Linux or `python -I scripts/selfcheck.py` on Windows. Requires Python 3.10+, standard library only.
+
+- **WSGI middleware** applies per-peer request limits and automatically reopens each fixed window. With a local readiness callback it pauses unhealthy traffic and resumes after two spaced healthy observations.
+- **Managed copy repair** restores one designated disposable copy from SHA-256-pinned bytes after a change or deletion. It stops on a fourth change for investigation.
+
+[Integration, limits and rollback](skills/defense-ledger/references/protection.md) · Installation and the temporary self-check do not enable protection. The modules require explicit integration or launch. No host-wide firewall or background service is installed.
 
 ## Run a simulated defense exercise
 
