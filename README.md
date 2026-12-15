@@ -1,20 +1,30 @@
 <img align="right" src="skills/defense-ledger/assets/rabbit.jpg" width="164" alt="Defense Ledger rabbit with a laptop">
 
-# Defense Ledger
+# Defense Ledger — AI Cybersecurity & Defense Skill
 
 [![CI](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml)
 [![release](https://img.shields.io/github/v/release/wing0828/defense-ledger)](https://github.com/wing0828/defense-ledger/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-167d62)](LICENSE)
 
-**Guard WSGI and ASGI requests, detect decoy hits and restore a verified static copy.** Includes an offline incident drill runner and an Agent Skill for evidence reviews. Python 3.10+ · macOS, Linux and Windows. The core uses the standard library. Optional Ed25519 verification uses `cryptography`.
+**Review security evidence and run incident response drills in Claude Code, Codex, Grok Build and Antigravity.** The included Python middleware adds HTTP decoys and rate limiting to Flask (WSGI) and FastAPI (ASGI). A separate monitor restores a verified static copy.
 
-[한국어 개발자 가이드](README.ko.md) · [Download ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [Operations](skills/defense-ledger/references/protection.md) · [Security](SECURITY.md)
+[한국어](README.ko.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Download ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [Operations](skills/defense-ledger/references/protection.md) · [Security](SECURITY.md)
+
+## Install the skill
+
+Run this in your project with [Skills CLI](https://github.com/vercel-labs/skills) and Node.js 22.20 or later. Review the source and select your agent when prompted.
+
+```sh
+npx skills add wing0828/defense-ledger --skill defense-ledger
+```
+
+To inspect the available skill first, run `npx skills add wing0828/defense-ledger --list`. For a fixed version, use the [v1.4.0 ZIP](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip) and [checksums](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0).
+
+**Installation does not enable live protection.** [Run the local demo](#run-the-contract) or [integrate the middleware](#one-quota-across-two-protocols). The helpers use Python 3.10+ on macOS, Windows and Linux. Only optional Ed25519 verification requires `cryptography`.
 
 ## Choose your AI host
 
-Download [defense-ledger-v1.4.0.zip](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip), verify the [checksums](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0) and review its contents. Already cloned the repo? Use [skills/defense-ledger](skills/defense-ledger/).
-
-For an IDE or CLI, put the **whole extracted folder** under one project-relative parent below. Claude Code should see `.claude/skills/defense-ledger/SKILL.md`. Keep supporting files together, preserve local edits and open a new session.
+For manual installation, place the **whole extracted folder** or [skills/defense-ledger](skills/defense-ledger/) under one project-relative parent below. Claude Code should see `.claude/skills/defense-ledger/SKILL.md`. Keep supporting files together, preserve local edits and open a new session.
 
 | Host · official docs | Parent directory | Invoke or upload |
 |---|---|---|
@@ -46,6 +56,8 @@ Look for a request to reconcile inherited rights and timestamps before closure. 
 
 ## Run the contract
 
+![Local self-check. A decoy returns 404, a normal request gets 200, the next gets 429, and the disposable file is restored.](docs/selfcheck.gif)
+
 ```sh
 git clone https://github.com/wing0828/defense-ledger.git
 cd defense-ledger
@@ -61,7 +73,7 @@ PASS synthetic HTTP + recovery: ESCALATE
 PASS temporary copy restored. No live controls installed.
 ```
 
-Use `python` on Windows. Add `--json` for CI. The check uses synthetic requests, controlled time and disposable files. It opens no listener. **Protection begins only when the application is wrapped or the copy monitor is running.**
+Use `python` on Windows. From an installed skill folder run `python3 -I scripts/selfcheck.py`. Add `--json` for CI. The check uses synthetic requests, controlled time and disposable files. It opens no listener.
 
 ## Reserve a path before routing
 
@@ -204,6 +216,6 @@ To compare the downloadable archive byte for byte, use a trusted checkout of the
 python3 -I tools/package.py --verify /path/to/defense-ledger-v1.4.0.zip
 ```
 
-[77-source survey](docs/survey.md) · [Control tests](skills/defense-ledger/references/controls.md) · [Agent evaluations](docs/evaluation.md) · [MIT](LICENSE)
+[77-source survey](docs/survey.md) · [Control tests](skills/defense-ledger/references/controls.md) · [Agent evaluations](docs/evaluation.md) · [Share image](docs/social-preview.png) · [MIT](LICENSE)
 
 Design references include [NIST CSF](https://www.nist.gov/cyberframework), [NIST SP 800-61 Rev. 3](https://csrc.nist.gov/pubs/sp/800/61/r3/final) and [GitHub secure use](https://docs.github.com/en/actions/reference/security/secure-use). Decision labels are project-specific. No certification is implied.

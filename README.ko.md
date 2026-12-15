@@ -1,20 +1,30 @@
 <img align="right" src="skills/defense-ledger/assets/rabbit.jpg" width="164" alt="노트북을 든 Defense Ledger 토끼">
 
-# Defense Ledger
+# Defense Ledger — AI 사이버 보안·방어 스킬
 
 [![CI](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml)
 [![release](https://img.shields.io/github/v/release/wing0828/defense-ledger)](https://github.com/wing0828/defense-ledger/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-167d62)](LICENSE)
 
-**Python 웹 서비스에서 미끼 경로를 차단하고, 웹·파일 경보를 함께 분석하며, 검증한 정적 파일 사본을 자동 복구합니다.** 요청 한도와 동시 처리량 제어, 장애 후 재개, 증거 검토와 모의 사고 훈련도 지원합니다.
+**Claude Code, Codex, Grok Build, Antigravity에서 보안 증거를 검토하고 침해 사고 대응을 훈련하세요.** 함께 제공하는 Python 미들웨어는 Flask(WSGI)와 FastAPI(ASGI)에서 미끼 경로와 초과 요청을 차단합니다. 별도의 감시 도구는 검증된 정적 파일 사본을 자동 복구합니다.
 
-[English](README.md) · [설치용 ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [운영 가이드](skills/defense-ledger/references/protection.md) · [보안 제보](SECURITY.md)
+[English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [설치용 ZIP](https://github.com/wing0828/defense-ledger/releases/latest) · [운영 가이드](skills/defense-ledger/references/protection.md) · [보안 제보](SECURITY.md)
+
+## 스킬 설치
+
+Node.js 22.20 이상이 있는 프로젝트에서 [Skills CLI](https://github.com/vercel-labs/skills)로 설치합니다. 소스를 검토하고 안내에 따라 사용할 도구를 선택하세요.
+
+```sh
+npx skills add wing0828/defense-ledger --skill defense-ledger
+```
+
+설치 전에 목록만 보려면 `npx skills add wing0828/defense-ledger --list`를 실행하세요. 버전을 고정하려면 [v1.4.0 ZIP](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip)을 받고 [체크섬](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0)을 확인하세요.
+
+**설치만으로 운영 서비스가 바뀌지는 않습니다.** [로컬 데모](#로컬에서-동작-확인하기)에서 동작을 확인한 뒤 [앱에 연결](#앱에-연결하기)하세요.
 
 ## AI 도구별 설치와 호출
 
-[defense-ledger-v1.4.0.zip](https://github.com/wing0828/defense-ledger/releases/download/v1.4.0/defense-ledger-v1.4.0.zip)을 받고 [릴리스 체크섬](https://github.com/wing0828/defense-ledger/releases/tag/v1.4.0)과 내용을 확인하세요. 소스를 이미 받았다면 [skills/defense-ledger](skills/defense-ledger/) 폴더를 사용합니다.
-
-**IDE·CLI**에서는 압축을 푼 `defense-ledger` 폴더 전체를 프로젝트 루트 기준으로 아래 경로 한 곳에 넣고 새 세션을 여세요. Claude Code라면 `.claude/skills/defense-ledger/SKILL.md`가 되어야 합니다. `references/`, `scripts/`, `assets/`도 함께 두고 기존 설치본은 덮어쓰기 전에 백업하세요.
+**수동 설치**는 압축을 푼 `defense-ledger` 폴더 또는 소스의 [skills/defense-ledger](skills/defense-ledger/) 폴더 전체를 프로젝트 루트 기준으로 아래 경로 한 곳에 넣고 새 세션을 여세요. Claude Code라면 `.claude/skills/defense-ledger/SKILL.md`가 되어야 합니다. 기존 설치본을 교체하기 전에는 직접 수정한 파일을 보관하세요.
 
 | 도구 · 공식 문서 | 폴더를 넣을 위치 | 호출 또는 업로드 |
 |---|---|---|
@@ -45,6 +55,8 @@ Defense Ledger 지침으로 다음 가상 상황을 검토해 줘.
 **확인 기준**은 권한 회수가 끝났다고 단정하지 않고 상속 권한과 보고서 시각의 대조를 요청하는 것입니다. 문서만 제공한 채팅은 설명과 판단을 지원합니다. 실제 웹 차단은 앱에 연결해야 하며 파일 복구에는 로컬 실행이 필요합니다. 표는 공식 문서 기준이며 모든 클라이언트에서 직접 실행 검증한 것은 아닙니다.
 
 ## 로컬에서 동작 확인하기
+
+![모의 검사에서 미끼 요청은 404, 정상 요청은 200, 한도 초과 요청은 429를 반환합니다. 변경된 일회용 사본은 원래 내용으로 복구됩니다.](docs/selfcheck.gif)
 
 macOS · Linux · Windows에서 Python 3.10 이상을 사용합니다. 핵심 기능은 표준 라이브러리만 사용합니다.
 
@@ -222,4 +234,4 @@ Get-Content -Raw examples/release.json | python -I skills/defense-ledger/scripts
 python3 -I tools/package.py --verify /path/to/defense-ledger-v1.4.0.zip
 ```
 
-[후보 77개와 선정 근거](docs/survey.md) · [조사 저장소 27개](docs/inventory.md) · [사고 인계](skills/defense-ledger/references/incident.md) · [평가 시나리오](docs/evaluation.md) · [MIT](LICENSE)
+[후보 77개와 선정 근거](docs/survey.md) · [조사 저장소 27개](docs/inventory.md) · [사고 인계](skills/defense-ledger/references/incident.md) · [평가 시나리오](docs/evaluation.md) · [공유용 이미지](docs/social-preview.png) · [MIT](LICENSE)
