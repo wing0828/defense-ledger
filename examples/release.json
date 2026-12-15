@@ -1,0 +1,12 @@
+{
+  "scope": "S0007",
+  "incident": "none-reported",
+  "records": [
+    {"control":"ownership","ref":"E0001","date":"2026-03-01","result":"met"},
+    {"control":"access","ref":"E0002","date":"2026-03-02","result":"met"},
+    {"control":"access","ref":"E0003","date":"2026-03-03","result":"gap"},
+    {"control":"build","ref":"E0004","date":"2026-03-04","result":"gap"},
+    {"control":"restore","ref":"E0005","date":"2025-10-08","result":"met"},
+    {"control":"alerting","ref":"E0006","date":"2026-03-05","result":"inconclusive"}
+  ]
+}

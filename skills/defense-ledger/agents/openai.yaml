@@ -1,0 +1,4 @@
+interface:
+  display_name: "Defense Ledger"
+  short_description: "Assess security evidence and plan safe recovery"
+  default_prompt: "Use $defense-ledger to review sanitized control evidence and prioritize verification work."
