@@ -1,3 +1,5 @@
+<img align="right" src="skills/defense-ledger/assets/rabbit.jpg" width="164" alt="Defense Ledger rabbit with a laptop">
+
 # Defense Ledger
 
 [![CI](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml)
@@ -144,7 +146,7 @@ control failures from missing proof. Give me a stop condition and retest.
 To compare the downloadable archive byte for byte, use a trusted checkout of the **matching tag**. The [builder](tools/package.py) uses an explicit file list, LF normalization and fixed ZIP metadata. A checksum by itself does not authenticate a publisher.
 
 ```sh
-python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.0.zip
+python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.1.zip
 ```
 
 [77-source survey](docs/survey.md) · [Control tests](skills/defense-ledger/references/controls.md) · [Agent evaluations](docs/evaluation.md) · [MIT](LICENSE)

@@ -1,4 +1,6 @@
 interface:
   display_name: "Defense Ledger"
   short_description: "Review evidence, run drills and configure app protection"
+  icon_small: "./assets/rabbit.jpg"
+  icon_large: "./assets/rabbit.jpg"
   default_prompt: "Use $defense-ledger to review sanitized control evidence and prioritize verification work."

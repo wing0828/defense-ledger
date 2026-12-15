@@ -8,7 +8,7 @@ from zipfile import ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "defense-ledger"
 FILES = (
-    "LICENSE", "SKILL.md", "agents/openai.yaml",
+    "LICENSE", "SKILL.md", "agents/openai.yaml", "assets/rabbit.jpg",
     "references/contract.md", "references/controls.md", "references/drill.md",
     "references/incident.md", "references/protection.md",
     "scripts/assess.py", "scripts/drill.py", "scripts/guard.py",
@@ -27,7 +27,10 @@ def build():
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
             # ZIP_STORED keeps the result independent of the zlib version.
-            archive.writestr(entry, path.read_bytes().replace(b"\r\n", b"\n"))
+            data = path.read_bytes()
+            if path.suffix != ".jpg":
+                data = data.replace(b"\r\n", b"\n")
+            archive.writestr(entry, data)
     return buffer.getvalue()
 
 

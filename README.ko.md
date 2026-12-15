@@ -1,3 +1,5 @@
+<img align="right" src="skills/defense-ledger/assets/rabbit.jpg" width="164" alt="노트북을 든 Defense Ledger 토끼">
+
 # Defense Ledger
 
 [![CI](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/wing0828/defense-ledger/actions/workflows/test.yml)
@@ -161,7 +163,7 @@ $defense-ledger 결제 서비스의 권한 회수 기록과 실효 권한이 달
 동일한 릴리스 태그의 신뢰할 수 있는 소스에서 아래 명령으로 배포 ZIP을 바이트 단위로 재검증할 수 있습니다. 체크섬만으로 게시자 신원을 보장하지는 않습니다.
 
 ```sh
-python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.0.zip
+python3 -I tools/package.py --verify /path/to/defense-ledger-v1.3.1.zip
 ```
 
 [후보 77개와 선정 근거](docs/survey.md) · [조사 저장소 27개](docs/inventory.md) · [사고 인계](skills/defense-ledger/references/incident.md) · [평가 시나리오](docs/evaluation.md) · [MIT](LICENSE)

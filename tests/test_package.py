@@ -21,9 +21,14 @@ class PackageTests(unittest.TestCase):
                 skill = ROOT / "skills/defense-ledger"
                 expected = {"defense-ledger/LICENSE"} | {
                     p.relative_to(skill.parent).as_posix() for p in skill.rglob("*")
-                    if p.is_file() and p.suffix in (".py", ".yaml", ".md")
+                    if p.is_file() and p.suffix in (".py", ".yaml", ".md", ".jpg")
                 }
                 self.assertEqual(set(archive.namelist()), expected)
+                icon = "assets/rabbit.jpg"
+                metadata = archive.read("defense-ledger/agents/openai.yaml").decode()
+                for field in ("icon_small", "icon_large"):
+                    self.assertIn(f'{field}: "./{icon}"', metadata)
+                self.assertEqual(archive.read("defense-ledger/" + icon), (skill / icon).read_bytes())
                 archive.extractall(tmp)
             result = subprocess.check_output(
                 [sys.executable, "-I", "scripts/selfcheck.py", "--json"],
